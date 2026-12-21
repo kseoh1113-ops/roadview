@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제주중앙여고 로드뷰</title>
+<meta name="claude:search" content="학교의 지하 1층부터 4층 미술실까지 로드뷰처럼 걸어 다니며 볼 수 있는 실내 길 안내 페이지. 처음 화면에서 층을 고르고 가고 싶은 교실을 누르면 자동으로 걸어가며 안내하고, 지나가는 교실마다 이름표가 뜬다. 화살표와 갈림길 버튼, 층 이동 버튼, 걷기 배속, 미니맵으로 자유롭게 이동할 수도 있다. 실내 스트리트뷰, 가상 투어, 학교 길찾기.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ind:#3D3A7A;--ind2:#2B2960;--stl:#2E6E8E;--sky:#DCE8EF;--bg:#F2F5F8;--ink:#1D2033;--glass:rgba(34,32,84,.8)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0d0f1c;color:#fff;font:25px/1.15 'Dongle',system-ui,sans-serif;overflow:hidden;word-break:keep-all;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #9FC3D6;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;background:#000}
+#stage.drag{cursor:grabbing}
+#v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .3s}
+#v.fade{opacity:0}
+#tags{position:absolute;inset:0;pointer-events:none}
+.tag{position:absolute;top:34%;display:flex;flex-direction:column;align-items:center;gap:6px;animation:pop .25s ease-out}
+.tag b{background:#fff;color:var(--ind);border:3px solid var(--ind);border-radius:12px;padding:6px 14px;font-size:clamp(28px,2.6vw,39px);font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;position:relative}
+.tag b::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:7px;background:var(--stl);border-radius:0 0 9px 9px}
+.tag i{font-style:normal;font-size:23px;font-weight:700;background:var(--glass);padding:2px 10px;border-radius:999px}
+.tag.L{left:5%}.tag.R{right:5%}.tag.C{left:50%;transform:translateX(-50%);top:22%}
+@keyframes pop{from{opacity:0;translate:0 8px}}
+</style>
+<div id="stage"><video id="v" muted playsinline webkit-playsinline preload="auto"></video><div id="tags"></div></div>
+
+<style>
+#top{position:fixed;top:0;left:0;right:0;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:linear-gradient(rgba(10,10,30,.55),transparent);pointer-events:none}
+#top>*{pointer-events:auto}
+#place{background:var(--glass);border-radius:16px;padding:9px 16px;backdrop-filter:blur(8px);border-left:0}
+#place small{display:flex;align-items:center;gap:6px;font-size:21px;color:#C9D9E4}
+#place b{display:block;font-size:36px;font-weight:700;line-height:1.15}
+#place span{display:block;font-size:23px;color:#E3E9F1}
+#btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{border:0;background:var(--glass);border-radius:999px;padding:0 16px;height:44px;backdrop-filter:blur(8px);font-weight:700;font-size:24px;white-space:nowrap}
+#guide{position:fixed;top:96px;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);border-radius:18px;padding:10px 10px 10px 16px;display:none;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(0,0,0,.35);width:min(560px,94vw)}
+#guide.on{display:flex}
+#guide>div:first-child{flex:1;display:flex;flex-direction:column;gap:2px}
+#gtext{font-weight:700;font-size:24px;color:var(--ind)}
+#gnow{font-size:26px;font-weight:700;color:var(--ink)}
+#gnow::before{content:"지금 ";color:var(--stl);font-weight:700}
+#gnext{font-size:21px;color:#4A5068}
+#gnext:empty{display:none}
+#gnext::before{content:"다음 ";font-weight:700}
+#guide>button{border:0;background:var(--ind);color:#fff;border-radius:999px;height:44px;padding:0 14px;font-weight:700;font-size:23px;flex:none}
+#speed{display:flex;flex-direction:row;flex:none;background:#EEF1F7;border-radius:999px;padding:3px}
+#speed button{border:0;background:none;color:var(--ind);font-weight:700;font-size:21px;height:38px;min-width:46px;border-radius:999px}
+#speed button[aria-pressed=true]{background:var(--stl);color:#fff}
+</style>
+<div id="top">
+<div id="place"><small id="pfloor">제주중앙여고 1층 로드뷰</small><b id="pname">불러오는 중…</b><span id="pdesc"></span></div>
+<div id="btns"><button class="pill sndb" id="sndF" data-label="소리"></button><button class="pill" id="homeBtn">처음 화면</button><button class="pill" id="menuBtn" aria-expanded="false">장소 목록</button></div>
+</div>
+<div id="guide" role="status"><div><span id="gtext"></span><span id="gnow"></span><span id="gnext"></span></div><div id="speed" role="group" aria-label="걷기 배속"><button data-s="1">x1.0</button><button data-s="1.5">x1.5</button><button data-s="2">x2.0</button></div><button id="gstop">멈추기</button></div>
+
+<style>
+#nav{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(560px,92vw)}
+#branches{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.br{border:2px solid #fff;background:var(--glass);border-radius:999px;padding:0 16px;height:44px;font-weight:700;font-size:24px;backdrop-filter:blur(6px)}
+.arrow{width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:var(--ind);display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.arrow svg{width:34px;height:34px}
+.arrow.back{width:52px;height:52px;background:var(--glass)}
+.arrow.back svg{width:24px;height:24px}
+.arrow[hidden]{display:none}
+#hint{position:fixed;left:14px;bottom:22px;font-size:21px;color:#E3E9F1;background:var(--glass);padding:8px 12px;border-radius:12px;max-width:250px}
+@media(max-width:760px){#hint{display:none}#nav{bottom:14px}}
+</style>
+<div id="nav">
+<div id="branches"></div>
+<button class="arrow" id="fwd" aria-label="앞으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+<button class="arrow back" id="bwd" aria-label="왔던 길로 돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+</div>
+<style>
+#floors{position:fixed;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;background:var(--glass);padding:6px;border-radius:16px;backdrop-filter:blur(8px)}
+#floors span{font-size:18px;color:#C9D9E4;text-align:center;font-weight:700}
+#floors a,#floors button{display:grid;place-items:center;width:48px;height:44px;border-radius:12px;border:2px solid transparent;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:26px;text-decoration:none}
+#floors .on{background:#fff;color:var(--ind)}
+#floors [aria-disabled=true]{opacity:.4}
+#toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:var(--ind);font-weight:700;padding:12px 18px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.35);display:none;max-width:86vw;text-align:center}
+#toast.on{display:block}
+@media(max-width:760px){#floors{left:8px;top:46%}#floors a,#floors button{width:44px}}
+</style>
+<nav id="floors" aria-label="층 이동">
+<span>층 이동</span>
+<button data-f="4" id="fl4" aria-label="4층으로 이동">4F</button>
+<button data-f="3" id="fl3" aria-label="3층으로 이동">3F</button>
+<button data-f="2" id="fl2" aria-label="2층으로 이동">2F</button>
+<button data-f="1" id="fl1" aria-label="1층으로 이동">1F</button>
+<button data-f="B1" id="flB1" aria-label="지하 1층으로 이동">B1</button>
+</nav>
+<div id="toast" role="status"></div>
+<div id="verr" role="alert"><div><b>영상을 불러올 수 없어요</b><span id="verrT"></span><button id="verrX">닫기</button></div></div>
+<style>
+#hand{position:fixed;inset:0;display:none;place-items:center;background:rgba(34,32,84,.92);color:#fff;text-align:center;padding:24px;z-index:4}
+#hand.on{display:grid}
+#verr{position:fixed;inset:0;display:none;place-items:center;background:rgba(34,32,84,.94);color:#fff;text-align:center;padding:24px;z-index:6}
+#verr.on{display:grid}
+#verr b{display:block;font-size:40px;margin-bottom:10px}
+#verr span{display:block;font-size:24px;line-height:1.3;color:#DDE3F3;max-width:560px;margin:0 auto 18px;white-space:pre-line}
+#verr button{border:0;background:#fff;color:var(--ind);font-weight:700;font-size:24px;padding:12px 26px;border-radius:999px}
+#hand.emb a,#hand.emb button{display:none}
+body.embedded .sndb{display:none!important}
+#hand.emb span::after{content:' · 잠시만 기다려 주세요';}
+body.embedded #tomain{display:none}
+#hand b{display:block;font-size:clamp(39px,5vw,58px);font-weight:700;line-height:1.15}
+#hand span{display:block;margin:10px 0 18px;font-size:26px;color:#DDE3F3}
+#hand a{display:inline-block;background:#fff;color:var(--ind);font-weight:700;font-size:29px;padding:14px 26px;border-radius:999px;text-decoration:none}
+#hand button{display:block;margin:14px auto 0;border:0;background:none;color:#DDE3F3;font-size:24px;text-decoration:underline;min-height:44px}
+#ready{position:fixed;inset:0;display:none;place-items:center;background:rgba(242,245,248,.97);color:var(--ink);text-align:center;padding:24px;z-index:4}
+#ready.on{display:grid}
+#ready h2{margin:0 0 6px;font-size:45px;font-weight:700;color:var(--ind)}
+#ready p{margin:0 0 18px;color:#4A5068}
+#ready button{border:0;background:var(--ind);color:#fff;font-weight:700;font-size:29px;padding:14px 26px;border-radius:999px}
+#ready a{display:block;margin-top:14px;color:var(--stl);font-weight:700;min-height:44px}
+</style>
+<div id="hand" role="dialog" aria-modal="true"><div><b id="htext"></b><span id="hsub"></span><a id="hgo" href="#" target="_blank" rel="noopener"></a><button id="hstay">이 층에 남기</button></div></div>
+<div id="ready" role="dialog" aria-modal="true"><div><h2 id="rtitle"></h2><p id="rsub"></p><button id="rgo"></button><a id="rhome" href="#">이 층 처음 화면 보기</a></div></div>
+
+<style>
+#stair{position:fixed;inset:0;display:none;place-items:center;background:rgba(34,32,84,.92);color:#fff;text-align:center;padding:24px}
+#stair.on{display:grid}
+#stair b{display:block;font-size:clamp(42px,5vw,65px);font-weight:700;line-height:1.15}
+#stair span{display:block;margin-top:10px;font-size:26px;color:#DDE3F3}
+#stair i{display:block;font-style:normal;font-size:91px;line-height:1;margin-bottom:10px;animation:up 1s ease-in-out infinite}
+@keyframes up{50%{translate:0 -10px}}
+</style>
+<div id="stair" role="status"><div><i id="sarrow">↑</i><b id="stext"></b><span id="ssub"></span></div></div>
+<div id="hint">↑ 앞으로 · ↓ 돌아가기 · 아래 버튼으로 갈림길 선택 · 화면을 좌우로 끌면 둘러보기</div>
+
+<style>
+#map{position:fixed;right:14px;bottom:22px;width:250px;background:rgba(255,255,255,.92);color:var(--ink);border-radius:16px;padding:8px 10px 6px}
+#map svg{width:100%;height:auto;display:block}
+#map p{margin:2px 0 0;font-size:19px;color:#4A5068;text-align:center}
+#map .nd{cursor:pointer}
+#map{cursor:zoom-in}
+#mapBig{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:50%;background:var(--ind);color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+#mapBig svg{width:16px;height:16px}
+#mhead,#msel{display:none}
+#mapBack{position:fixed;inset:0;background:rgba(20,20,45,.6);display:none;z-index:29}
+#mapBack.on{display:block}
+#map.big{position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(94vw,1000px)!important;max-height:92vh;z-index:30;padding:14px 16px 16px!important;background:#fff;border-radius:20px;cursor:default;display:flex;flex-direction:column;gap:8px}
+#map.big #mapBig{display:none}
+#map.big #mhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#map.big #mhead b{font-size:30px;color:var(--ind);font-weight:700}
+#mapX{width:44px;height:44px;border:0;border-radius:50%;background:#EEF1F6;color:var(--ind);font-size:20px;font-weight:700;flex:none}
+#map.big svg#msvg{max-height:62vh}
+#map.big .nd{r:7}
+#dlab{display:none}
+#map.big #dlab{display:inline}
+#map.big #msvg>g:not(#dlab):not(#dots) text{display:none}
+#dlab text{font-size:6.4px;fill:#3A4058;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:2.4px;stroke-linejoin:round}
+#map.big #me{r:9}
+#map.big p{display:block!important;font-size:22px}
+#msel{align-items:center;justify-content:space-between;gap:10px;background:#EEF1F6;border-radius:14px;padding:8px 8px 8px 14px}
+#map.big #msel.on{display:flex}
+#msel b{font-size:26px;color:var(--ink)}
+#msel button{border:0;background:var(--ind);color:#fff;font-weight:700;font-size:22px;padding:10px 18px;border-radius:999px;flex:none}
+@media(max-width:760px){#map{width:150px;right:8px;bottom:110px;padding:5px}#map p{display:none}}
+</style>
+<div id="mapBack"></div>
+<div id="map" aria-label="미니맵">
+<div id="mhead"><b id="mtitle"></b><button id="mapX" aria-label="큰 지도 닫기">✕</button></div>
+<button id="mapBig" aria-label="지도 크게 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+<svg viewBox="0 0 340 160" id="msvg">
+<g id="mapF1"><g fill="none" stroke-linecap="round">
+<path d="M40 80H310" stroke="#C9D6E0" stroke-width="12"/>
+<path d="M170 40V130" stroke="#C9D6E0" stroke-width="12"/>
+<path d="M310 80L318 105V132" stroke="#C9D6E0" stroke-width="10"/>
+<path d="M40 80L28 98V146M28 98H10" stroke="#C9D6E0" stroke-width="10"/>
+<path d="M176 78L205 30" stroke="#C9D6E0" stroke-width="10"/>
+</g>
+<text x="250" y="66" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">보건실 쪽 복도</text>
+<text x="100" y="66" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">행정실 쪽 복도</text>
+<text x="182" y="150" font-size="21" fill="#2E6E8E" font-weight="700">정문</text>
+<text x="40" y="132" font-size="19" fill="#2E6E8E">나무벽 복도</text>
+<text x="212" y="26" font-size="19" fill="#2E6E8E" font-weight="700">지하 계단</text>
+</g>
+<g id="mapB1" style="display:none">
+<g fill="none" stroke-linecap="round"><path d="M20 80H300L312 62" stroke="#C9D6E0" stroke-width="12"/></g>
+<text x="170" y="62" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">지하 1층 복도</text>
+<text x="20" y="104" font-size="19" fill="#2E6E8E" font-weight="700">1층으로 ↑</text>
+</g>
+<g id="mapF2" style="display:none">
+<g fill="none" stroke-linecap="round">
+<path d="M40 80H292" stroke="#C9D6E0" stroke-width="12"/>
+<path d="M40 80L24 104L14 130" stroke="#C9D6E0" stroke-width="10"/>
+<path d="M108 80V30" stroke="#C9D6E0" stroke-width="8"/>
+<path d="M292 80L304 100V146H322" stroke="#C9D6E0" stroke-width="10"/>
+</g>
+<text x="170" y="64" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">2학년 복도</text>
+<text x="114" y="26" font-size="19" fill="#2E6E8E" font-weight="700">자이언트홀</text>
+<text x="160" y="104" font-size="19" fill="#2E6E8E" text-anchor="middle" font-weight="700">중앙계단</text>
+<text x="10" y="148" font-size="19" fill="#2E6E8E" font-weight="700">도서관</text>
+<text x="262" y="150" font-size="19" fill="#2E6E8E" font-weight="700">신관</text>
+</g>
+<g id="mapF3" style="display:none">
+<g fill="none" stroke-linecap="round">
+<path d="M40 80H292" stroke="#C9D6E0" stroke-width="12"/>
+<path d="M40 80L24 104L14 130" stroke="#C9D6E0" stroke-width="10"/>
+<path d="M112 80V30" stroke="#C9D6E0" stroke-width="8"/>
+<path d="M292 80L304 100V146H322" stroke="#C9D6E0" stroke-width="10"/>
+</g>
+<text x="170" y="64" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">3층 복도</text>
+<text x="118" y="26" font-size="19" fill="#2E6E8E" font-weight="700">샐피존 III</text>
+<text x="160" y="104" font-size="19" fill="#2E6E8E" text-anchor="middle" font-weight="700">중앙계단</text>
+<text x="4" y="148" font-size="19" fill="#2E6E8E" font-weight="700">열람실</text>
+<text x="262" y="150" font-size="19" fill="#2E6E8E" font-weight="700">신관</text>
+</g>
+<g id="mapF4a" style="display:none">
+<g fill="none" stroke-linecap="round"><path d="M120 120V80H260V110" stroke="#C9D6E0" stroke-width="12"/></g>
+<text x="190" y="62" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">4층 미술실 쪽</text>
+<text x="70" y="146" font-size="19" fill="#2E6E8E" font-weight="700">3층 신관 계단으로만 올 수 있어요</text>
+</g>
+<g id="mapF4" style="display:none">
+<g fill="none" stroke-linecap="round">
+<path d="M40 80H304V130" stroke="#C9D6E0" stroke-width="12"/>
+<path d="M232 80V30" stroke="#C9D6E0" stroke-width="8"/>
+</g>
+<text x="150" y="64" font-size="21" fill="#3D3A7A" text-anchor="middle" font-weight="700">4층 1학년 복도</text>
+<text x="238" y="26" font-size="19" fill="#2E6E8E" font-weight="700">드림홀</text>
+<text x="190" y="104" font-size="19" fill="#2E6E8E" text-anchor="middle" font-weight="700">중앙계단</text>
+<text x="20" y="104" font-size="19" fill="#2E6E8E" font-weight="700">Wee클래스</text>
+</g>
+<path id="route" d="" fill="none" stroke="#2E6E8E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+<g id="dlab"></g><g id="dots"></g>
+<circle id="me" r="7" fill="#2E6E8E" stroke="#fff" stroke-width="2.5"/>
+</svg>
+<p>파란 점 = 지금 위치 · 점을 누르면 그곳으로 안내</p>
+<div id="msel" role="status"><b id="mselN"></b><button>여기로 안내 시작</button></div>
+</div>
+
+<style>
+#menu{position:fixed;top:0;right:0;bottom:0;width:min(360px,90vw);background:var(--bg);color:var(--ink);padding:20px 16px;overflow-y:auto;transform:translateX(100%);transition:transform .25s;box-shadow:-8px 0 30px rgba(0,0,0,.4)}
+#menu.open{transform:none}
+#menu h2{margin:0 0 2px;font-size:36px;font-weight:700;color:var(--ind)}
+#menu>p{margin:0 0 12px;font-size:23px;color:#4A5068}
+#close{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ind);font-size:29px;font-weight:700}
+</style>
+<aside id="menu" aria-label="장소 목록">
+<button id="close" aria-label="닫기">✕</button>
+<h2>장소 목록</h2>
+<p>누르면 지금 위치에서 그곳까지 걸어가며 안내해요.</p>
+<div id="mlist"></div>
+</aside>
+
+<style>
+#intro{position:fixed;inset:0;background:var(--bg);color:var(--ink);overflow-y:auto;user-select:text}
+#intro.hide{display:none}
+#ihead{background:var(--ind);color:#fff;padding:22px 20px 26px}
+#ihead .in{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:12px;position:relative}
+#help{position:absolute;top:0;right:0;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--ind);font-size:39px;font-weight:700}
+#tomain{color:#fff;font-weight:700;align-self:flex-start;min-height:44px;display:flex;align-items:center}
+#made{margin:2px 0 0;font-size:23px;color:#C9D0EA;letter-spacing:.2px}
+#made b{color:#fff;font-weight:700}
+#logo{background:#fff;border-radius:14px;padding:6px 12px;align-self:flex-start;display:flex}
+#logo img{height:46px;width:auto;display:block}
+#ihead h1{margin:0;font-size:clamp(55px,6vw,84px);line-height:1.05;font-weight:700}
+#ihead p{margin:0;font-size:28px;color:#DDE3F3;max-width:640px}
+#load{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#bar{flex:1 1 200px;height:10px;background:rgba(255,255,255,.25);border-radius:99px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#9FC3D6;transition:width .2s}
+#lt{font-size:23px;color:#DDE3F3}
+#free{border:0;background:#fff;color:var(--ind);font-weight:700;height:48px;padding:0 22px;border-radius:999px;font-size:26px}
+#free:disabled,.dest:disabled{opacity:.5;cursor:default}
+#ibody{max-width:980px;margin:0 auto;padding:22px 20px 40px;display:flex;flex-direction:column;gap:22px}
+#ibody h2{margin:0;font-size:39px;font-weight:700;color:var(--ind)}
+#ibody>p{margin:-14px 0 0;color:#4A5068;font-size:24px}
+.grp h3{margin:0 0 10px;font-size:24px;font-weight:700;color:var(--stl)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+#ftabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:-8px}
+#ftabs button{border:2px solid var(--ind);background:#fff;color:var(--ind);font-weight:700;font-size:24px;height:44px;min-width:56px;padding:0 12px;border-radius:999px}
+#ftabs button[aria-selected=true]{background:var(--ind);color:#fff}
+#ftabs button.off{border-color:#B7BCCB;color:#7A8095}
+.note{background:#fff;border-radius:14px;padding:16px;font-size:24px;color:#4A5068}
+.note a{display:inline-block;margin-top:10px;background:var(--ind);color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px}
+.dest{text-decoration:none;border:0;background:#fff;border-radius:12px;padding:9px 11px;text-align:left;min-height:52px;box-shadow:0 1px 0 #D5DCE6,0 2px 8px rgba(30,40,80,.06);display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.dest b{font-size:24px;font-weight:700;color:var(--ind)}
+.dest span{font-size:19px;color:#4A5068;line-height:1.15}
+.dest:not(:disabled):hover{outline:2px solid var(--stl)}
+#ibody small{font-size:21px;color:#5A607A;line-height:1.25}
+</style>
+<style>
+#hdlg{position:fixed;inset:0;background:rgba(15,15,40,.6);display:none;place-items:center;padding:16px;z-index:5}
+#hdlg.on{display:grid}
+#hbox{background:#fff;color:var(--ink);border-radius:20px;max-width:620px;width:100%;max-height:88vh;overflow-y:auto;padding:22px 22px 18px;position:relative;user-select:text}
+#hbox h2{margin:0 0 4px;font-size:39px;font-weight:700;color:var(--ind)}
+#hbox>p{margin:0 0 14px;color:#4A5068;font-size:24px}
+#hbox ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+#hbox li{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:start;background:#F2F5F8;border-radius:14px;padding:12px}
+#hbox li i{font-style:normal;width:36px;height:36px;border-radius:50%;background:var(--ind);color:#fff;display:grid;place-items:center;font-weight:700}
+#hbox li b{display:block;font-size:26px;color:var(--ind)}
+#hbox li span{font-size:23px;color:#3A4058;line-height:1.21}
+#hbox small{display:block;margin-top:14px;font-size:21px;color:#5A607A;line-height:1.25}
+#hclose{position:absolute;top:12px;right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#F2F5F8;color:var(--ind);font-size:29px;font-weight:700}
+</style>
+<div id="hdlg" role="dialog" aria-modal="true" aria-labelledby="htitle"><div id="hbox">
+<button id="hclose" aria-label="닫기">✕</button>
+<h2 id="htitle">사용 방법</h2>
+<p>제주중앙여고 로드뷰는 실제 학교를 걸으며 찍은 영상으로 교실까지 가는 길을 보여주는 프로그램이에요.</p>
+<ol>
+<li><i>1</i><div><b>층 고르고 장소 누르기</b><span>첫 화면에서 층 탭(지하 1층 ~ 4층)을 고르고 가고 싶은 교실을 누르면, 정문 현관에서 출발해 그곳까지 자동으로 걸어가요.</span></div></li>
+<li><i>2</i><div><b>안내 창 보기</b><span>위쪽 안내 창에 "지금" 할 일과 "다음" 할 일이 떠요. 미니맵에는 갈 길이 파란 선으로, 내 위치가 파란 점으로 표시돼요.</span></div></li>
+<li><i>3</i><div><b>걷기 배속</b><span>자동 안내 중 안내 창의 x1.0 · x1.5 · x2.0 버튼으로 걷는 속도를 바꿀 수 있어요. 처음 보는 길이면 x1.0을 추천해요.</span></div></li>
+<li><i>4</i><div><b>직접 걷기</b><span>"자유롭게 걷기"를 누르면 아래 ↑ 버튼으로 앞으로, ↓ 버튼으로 왔던 길로 돌아가요. 갈림길에서는 "→ 장소" 버튼으로 방향을 골라요. 컴퓨터에서는 키보드 ↑ ↓ 키도 돼요.</span></div></li>
+<li><i>5</i><div><b>둘러보기</b><span>화면을 좌우로 끌면 고개를 돌리듯 조금씩 둘러볼 수 있어요.</span></div></li>
+<li><i>6</i><div><b>교실 이름표</b><span>걸어가는 동안 교실 앞을 지나면 이름표가 "← 왼쪽", "오른쪽 →", "정면"과 함께 떠요.</span></div></li>
+<li><i>7</i><div><b>층 이동 · 장소 목록</b><span>왼쪽 층 버튼(B1 ~ 4F)을 누르면 중앙계단을 거쳐 그 층으로 가요. 오른쪽 위 "장소 목록"이나 미니맵의 점을 누르면 지금 위치에서 그곳까지 안내해요. 4층 미술실은 3층 신관 계단으로만 갈 수 있어서, 그 길로 안내해요.</span></div></li>
+</ol>
+<small>일반 영상으로 찍어서 360°로 둘러볼 수는 없어요. 층 사이 중앙계단은 오르는 영상이 없어 "계단 이동" 화면으로 보여줘요. 고화질 영상이라 와이파이에서 쓰는 게 좋아요.</small>
+</div></div>
+<div id="intro">
+<div id="ihead"><div class="in">
+<button id="help" aria-label="사용 방법 보기">?</button>
+<button class="sndb" id="sndI"></button>
+<div id="logo"><img src="logo.png" alt="제주중앙여자고등학교 로고"></div>
+<h1>제주중앙여고 로드뷰</h1>
+
+<p>층을 고르고 가고 싶은 곳을 누르면 정문에서부터 그곳까지 자동으로 걸어가며 안내해요. 지나가는 교실마다 이름표가 떠요.</p>
+<p id="made">made by. <b>강서현 고은솔 김하은 홍서화</b></p>
+<div id="load"><span id="lt">영상은 가는 길에 필요한 만큼만 불러와요</span><button id="free">자유롭게 걷기</button></div>
+</div></div>
+<div id="ibody">
+<h2>어디로 갈까요?</h2>
+<p>출발: 정문 현관</p>
+<div id="ftabs" role="tablist" aria-label="층 선택"></div>
+<div id="groups"></div>
+<small>실제 학교를 걸으며 찍은 영상으로 만들었어요. 일반 영상이라 360°가 아니고 좌우로 조금만 둘러볼 수 있어요. 미니맵은 대략적인 약도예요. 층 사이 중앙계단을 오르내리는 장면은 찍은 영상이 없어서 "계단 이동" 화면으로 보여줘요. 4층 미술실 가는 계단은 실제 영상이 있어요. 고화질 영상이라 와이파이에서 여는 게 좋아요.</small>
+</div>
+</div>
+
+<style>
+/* 휴대폰 세로 · 패드 세로: 영상이 잘리지 않게 전체를 보여줌 */
+@media (orientation:portrait){#stage #v{object-fit:contain}#tags .tag{top:39%}#tags .tag.C{top:38%}}
+/* 패드 (601~1100px) */
+@media (min-width:601px) and (max-width:1100px){
+#map{width:210px}
+#place b{font-size:32px}
+#guide{top:100px;width:min(600px,80vw)}
+}
+/* 휴대폰 세로 (600px 이하): 영상은 가운데, 위에는 위치·층·안내, 아래에는 화살표·미니맵 */
+@media (max-width:600px){
+#top{padding:10px}
+#place{padding:8px 12px;border-radius:14px;max-width:60vw}
+#place small{font-size:19px}
+#place b{font-size:29px}
+#place span{font-size:21px}
+.pill{padding:0 12px;font-size:23px}
+#btns{flex-direction:column;align-items:flex-end;gap:6px}
+#floors{top:calc(112px + env(safe-area-inset-top));left:10px;transform:none;flex-direction:row;padding:4px;gap:4px;border-radius:12px}
+#floors span{display:none}
+#floors a,#floors button{width:44px;height:40px;font-size:21px;border-radius:9px}
+#guide{top:auto;bottom:calc(96px + env(safe-area-inset-bottom));left:10px;right:10px;transform:none;width:auto;flex-wrap:wrap;padding:10px 12px;gap:8px}
+#guide>div:first-child{flex:1 1 100%}
+#gnow{font-size:24px}
+#speed{flex:1}
+#speed button{flex:1}
+#nav{left:auto;right:10px;transform:none;bottom:calc(14px + env(safe-area-inset-bottom));width:auto;flex-direction:row-reverse;align-items:center;gap:12px}
+.arrow{width:64px;height:64px}
+#branches{position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom))}
+#map{width:128px;left:10px;right:auto;bottom:calc(14px + env(safe-area-inset-bottom))}
+.tag b{font-size:26px;padding:5px 10px}
+.tag i{font-size:19px}
+#ihead{padding:16px 16px 20px}
+#ibody{padding:18px 14px 32px}
+#help{width:44px;height:44px}
+}
+/* 가로로 눕힌 휴대폰 (높이가 낮은 화면) */
+@media (max-height:500px) and (orientation:landscape){
+#hint{display:none}
+#top{padding:8px 10px}
+#place{padding:6px 12px}
+#place b{font-size:28px}
+#place span{display:none}
+#guide{top:auto;bottom:10px;left:10px;transform:none;width:min(430px,48vw);padding:8px 10px;flex-wrap:wrap;gap:6px}
+#guide>div:first-child{flex:1 1 100%}
+#gnext{display:none}
+#floors{top:auto;bottom:10px;left:auto;right:150px;transform:none;flex-direction:row;padding:4px;gap:4px}
+#floors span{display:none}
+#floors a,#floors button{width:40px;height:40px;font-size:21px}
+#map{width:132px;right:10px;bottom:10px;padding:4px}
+#map p{display:none}
+#nav{bottom:10px;left:auto;right:10px;transform:none;width:auto;top:50%;bottom:auto;translate:0 -50%;flex-direction:column}
+.arrow{width:58px;height:58px}
+#branches{flex-direction:column;align-items:flex-end}
+.tag{top:24%}
+}
+</style>
+<script>
+{
+const PAGE='1';
+const PCL={'1':[8723,8724,8725,8726,8727,8728,8729,8730,8731,8732,8736,8739],'2':[8740,8741,8742,8743,8744,8745,8746,8747,8750,8751],'3':[8753,8754,8755,8756,8757,8758,8759,8760,8761,8762,8763,8764,8765],'4':[8767,8768,8769,8770,8771,8772]};
+const CL=[8723, 8724, 8725, 8726, 8727, 8728, 8729, 8730, 8731, 8732, 8736, 8739, 8740, 8741, 8742, 8743, 8744, 8745, 8746, 8747, 8750, 8751, 8753, 8754, 8755, 8756, 8757, 8758, 8759, 8760, 8761, 8762, 8763, 8764, 8765, 8767, 8768, 8769, 8770, 8771, 8772];
+const URL_={main:'https://claude.ai/artifact/Q4VAJF4tdifGYHJ1kyxkZ1','1':'https://claude.ai/artifact/STqLAcoMwHKAu8Q6781Asv','2':'https://claude.ai/artifact/3t39Tr7rsfJ1hBuXSsDWAt','3':'https://claude.ai/artifact/QdxopCfiK7CgWmUR4Syfru','4':'https://claude.ai/artifact/LDj7ju6irsEa37Yg3o7E9j'};
+const START={'1':'L','2':'E1','3':'T0','4':'U0'};
+const SIZE={};
+// 장소
+const P={
+L:{n:'정문 현관',d:'학교 정문으로 들어오는 곳',x:170,y:130,g:2},
+H:{n:'1층 로비',d:'교훈 벽 · 전시 벽 · 양쪽 복도 갈림길',x:170,y:80,g:2},
+S:{n:'중앙계단',d:'트로피 · 교표 화단 옆, 위층으로',x:170,y:40,g:2},
+A1:{n:'교무실 3',d:'보건실 쪽 복도',x:200,y:80,g:0},
+A2:{n:'엘리베이터',d:'창가 쪽 벽돌 기둥 옆',x:218,y:80,g:2},
+A3:{n:'교무실 4',d:'보건실 쪽 복도',x:238,y:80,g:0},
+A4:{n:'보건실',d:'몸이 안 좋을 때 오는 곳',x:264,y:80,g:1},
+A5:{n:'휴게실',d:'복도 끝 계단 바로 앞',x:290,y:80,g:1},
+A6:{n:'보건실 쪽 끝 계단',d:'위·아래층으로 이어져요',x:310,y:80,g:2},
+A7:{n:'융합탐구실 · 교과교실 6',d:'파란 소파가 있는 홀',x:318,y:106,g:1},
+A8:{n:'보건실 쪽 출입구',d:'홀 끝 유리문',x:318,y:132,g:2},
+B1:{n:'인쇄실',d:'정수기 · 혈압계 옆',x:142,y:80,g:0},
+B2:{n:'행정실',d:'행정 업무 · 민원 창구',x:124,y:80,g:0},
+B3:{n:'교장실',d:'행정실 쪽 복도',x:106,y:80,g:0},
+B4:{n:'교무실 II',d:'행정실 쪽 복도',x:88,y:80,g:0},
+B5:{n:'문서고',d:'창가 쪽 회색 문',x:72,y:80,g:0},
+B6:{n:'민원상담실 · 교감실',d:'무지개 벽 맞은편',x:56,y:80,g:0},
+B7:{n:'행정실 쪽 끝 계단',d:'나무벽 복도 입구',x:40,y:80,g:2},
+C1:{n:'회의실',d:'나무벽 복도 시작',x:28,y:100,g:0},
+C2:{n:'트로피 진열장 · 출입구',d:'회의실 옆 유리문',x:10,y:98,g:2},
+C3:{n:'교사 연구실',d:'유리벽 방',x:28,y:118,g:0},
+C4:{n:'해오름반 2 · 화장실',d:'나무벽 복도 안쪽',x:28,y:134,g:1},
+C5:{n:'해오름반 1',d:'나무벽 복도 맨 끝',x:28,y:148,g:1},
+M2:{n:'뒤쪽 출입구 · 지하 계단',d:'로비 가운데 길 끝, 계단으로 지하 1층',x:205,y:30,g:2},
+D0:{n:'지하 1층 계단 아래',d:'대피소 · 1층으로 올라가는 계단',x:20,y:80,g:3,f:'B1'},
+D1:{n:'기계실 · 저수조실',d:'지하 1층 복도 시작',x:42,y:80,g:3,f:'B1'},
+D2:{n:'다목적실',d:'지하 1층',x:80,y:80,g:3,f:'B1'},
+D3:{n:'엘리베이터 (지하)',d:'벽돌 벽 옆',x:104,y:80,g:3,f:'B1'},
+D4:{n:'학생회의실',d:'지하 1층',x:126,y:80,g:3,f:'B1'},
+D5:{n:'음악실 2',d:'지하 1층',x:172,y:80,g:3,f:'B1'},
+D6:{n:'음악실 1',d:'지하 1층',x:228,y:80,g:3,f:'B1'},
+D7:{n:'국악관현악단실 · 국악타악실',d:'복도 끝 · 초록 벽 휴게실 옆',x:292,y:80,g:3,f:'B1'},
+D8:{n:'지하 1층 끝 계단',d:'국악관현악단실 옆',x:312,y:60,g:3,f:'B1'},
+E1:{n:'교육방송실 (JBS) · 중앙계단',d:'2층 가운데, 1층에서 계단으로',x:160,y:80,g:2,f:'2'},
+F5:{n:'2-5',d:'중앙계단 서쪽',x:134,y:80,g:1,f:'2'},
+F6:{n:'2-6',d:'자이언트홀 가는 통로 앞',x:108,y:80,g:1,f:'2'},
+G1:{n:'자이언트홀',d:'연결통로 건너편 · 엘리베이터 옆',x:108,y:32,g:1,f:'2'},
+F7:{n:'2-7',d:'도서관 쪽 복도',x:84,y:80,g:1,f:'2'},
+F8:{n:'2-8',d:'도서관 쪽 복도 끝',x:60,y:80,g:1,f:'2'},
+W1:{n:'교과교실 2 · 서쪽 계단',d:'복도 끝 문 지나서',x:40,y:80,g:1,f:'2'},
+W3:{n:'교과교실 1 · 쉼터',d:'파란 바닥 계단식 쉼터',x:24,y:104,g:1,f:'2'},
+W4:{n:'도서관',d:'쉼터 지나 복도 끝 유리문',x:14,y:130,g:1,f:'2'},
+F4:{n:'2-4',d:'중앙계단 동쪽',x:186,y:80,g:1,f:'2'},
+EL2:{n:'엘리베이터 (2층)',d:'벽돌 벽 옆',x:204,y:80,g:2,f:'2'},
+F3:{n:'2-3',d:'2학년 교무실 쪽 복도',x:222,y:80,g:1,f:'2'},
+F2:{n:'2-2',d:'2학년 교무실 쪽 복도',x:246,y:80,g:1,f:'2'},
+F1:{n:'2-1',d:'2학년 교무실 쪽 복도 끝',x:268,y:80,g:1,f:'2'},
+X1:{n:'2학년 교무실 · 동쪽 계단',d:'복도 끝, 화장실 옆',x:292,y:80,g:0,f:'2'},
+N1:{n:'신관 복도',d:'초록 사물함 · 남색 소파',x:304,y:102,g:1,f:'2'},
+N2:{n:'무한상상실',d:'신관 복도',x:304,y:118,g:1,f:'2'},
+N3:{n:'지구과학 실험실',d:'무한상상실 옆',x:304,y:132,g:1,f:'2'},
+N4:{n:'지능형 과학실',d:'노란 아치 안쪽',x:304,y:146,g:1,f:'2'},
+N5:{n:'신관 화장실 · 계단',d:'지능형 과학실 옆',x:322,y:146,g:2,f:'2'},
+T0:{n:'상담실 · 중앙계단 (3층)',d:'3층 가운데, 2층에서 계단으로',x:160,y:80,g:2,f:'3'},
+K1:{n:'1-1',d:'중앙계단 서쪽',x:136,y:80,g:1,f:'3'},
+K2:{n:'1-2',d:'샐피존 III 가는 통로 앞',x:112,y:80,g:1,f:'3'},
+SZ:{n:'샐피존 III',d:'연결통로 건너편 · 컴퓨터실',x:112,y:32,g:1,f:'3'},
+K3:{n:'1-3',d:'열람실 쪽 복도',x:88,y:80,g:1,f:'3'},
+K4:{n:'1-4',d:'열람실 쪽 복도 끝',x:64,y:80,g:1,f:'3'},
+KW:{n:'교과교실 4 · 서쪽 계단',d:'복도 끝 문 지나서',x:40,y:80,g:1,f:'3'},
+KS:{n:'교과교실 3 · 자습 공간',d:'유리벽 교실 · 긴 책상',x:24,y:104,g:1,f:'3'},
+KR:{n:'제1열람실',d:'자습 공간 지나 맨 끝',x:14,y:130,g:1,f:'3'},
+TG:{n:'1학년 교무실',d:'중앙계단 동쪽 바로 옆',x:182,y:80,g:0,f:'3'},
+L12:{n:'2-12',d:'창의융합정보실 쪽 복도',x:200,y:80,g:1,f:'3'},
+EL3:{n:'엘리베이터 (3층)',d:'벽돌 벽 옆',x:216,y:80,g:2,f:'3'},
+L11:{n:'2-11',d:'창의융합정보실 쪽 복도',x:234,y:80,g:1,f:'3'},
+L10:{n:'2-10',d:'창의융합정보실 쪽 복도',x:254,y:80,g:1,f:'3'},
+L9:{n:'2-9',d:'창의융합정보실 쪽 복도 끝',x:274,y:80,g:1,f:'3'},
+TE:{n:'창의융합정보실 · 동쪽 계단',d:'복도 끝, 신관 입구',x:292,y:80,g:1,f:'3'},
+Q1:{n:'신관 복도 (3층)',d:'초록 사물함 · 창의융합정보실 2',x:304,y:102,g:1,f:'3'},
+Q2:{n:'과학교과교실',d:'신관 복도 · 책장 옆',x:304,y:122,g:1,f:'3'},
+Q3:{n:'4층 미술실 가는 계단',d:'신관 복도 끝 · 실험 가운 보관함 옆',x:304,y:142,g:2,f:'3'},
+Q4:{n:'화장실 · 과학교과교실(생명)',d:'신관 3층 맨 끝',x:322,y:146,g:1,f:'3'},
+R1:{n:'4층 미술실 앞 홀',d:'3층 신관 계단으로만 올라와요',x:120,y:120,g:1,f:'4'},
+R2:{n:'미술실 A · 교과교실 7',d:'4층 미술실 쪽',x:170,y:80,g:1,f:'4'},
+R3:{n:'미술실 B · 수업준비실',d:'석고상 앞 · 화장실 옆',x:230,y:80,g:1,f:'4'},
+R4:{n:'4층 계단 (3층으로)',d:'미술실 B 옆, 3층 신관으로 내려가요',x:260,y:110,g:2,f:'4'},
+U0:{n:'1-9 · 중앙계단 (4층)',d:'4층 가운데, 강사대기실 옆',x:190,y:80,g:1,f:'4'},
+U8:{n:'1-8',d:'Wee클래스 쪽 복도',x:168,y:80,g:1,f:'4'},
+UE:{n:'엘리베이터 (4층)',d:'벽돌 벽 옆',x:150,y:80,g:2,f:'4'},
+U7:{n:'1-7',d:'Wee클래스 쪽 복도',x:128,y:80,g:1,f:'4'},
+U6:{n:'1-6',d:'Wee클래스 쪽 복도',x:98,y:80,g:1,f:'4'},
+U5:{n:'1-5',d:'Wee클래스 쪽 복도 끝',x:68,y:80,g:1,f:'4'},
+UW:{n:'Wee클래스 · 샐비어 진로활동실',d:'복도 서쪽 끝, 계단 옆',x:40,y:80,g:1,f:'4'},
+U10:{n:'1-10',d:'중앙계단 동쪽',x:212,y:80,g:1,f:'4'},
+UJ:{n:'드림홀 가는 통로 앞',d:'1-10과 1-11 사이',x:232,y:80,g:2,f:'4'},
+UD:{n:'드림홀 · 세미나실',d:'연결통로 건너편 · 세미나실 1·2',x:232,y:32,g:1,f:'4'},
+U11:{n:'1-11',d:'스튜디오 쪽 복도',x:250,y:80,g:1,f:'4'},
+U12:{n:'1-12',d:'스튜디오 쪽 복도',x:270,y:80,g:1,f:'4'},
+U13:{n:'1-13',d:'스튜디오 쪽 복도 끝',x:288,y:80,g:1,f:'4'},
+US:{n:'온라인 공동교육과정 스튜디오 · 동쪽 계단',d:'복도 동쪽 끝',x:304,y:80,g:1,f:'4'},
+UT:{n:'교과교실 5 · 자습 공간',d:'유리벽 교실 · 긴 책상',x:304,y:104,g:1,f:'4'},
+UR:{n:'자습 공간 안쪽',d:'자습 공간 맨 끝',x:304,y:130,g:1,f:'4'}
+};
+['R1','R2','R3','R4'].forEach(k=>P[k].pg='3');
+const pg=k=>'1';
+const ART=()=>/^R\d$/.test(cur);const GRP=k=>P[k].f!=='4'||/^R\d$/.test(k)===ART();let lastArt=null;
+for(const k in P)P[k].f=P[k].f||'1';
+
+// 길: [출발, 도착, 영상, 시작초, 끝초]
+const E=[
+['L','H',8723,0,8],['H','S',8723,8,17.05],['S','H',8724,0,4],['H','L',8724,4,14],
+['H','A1',8725,0,12],['A1','A2',8725,12,16],['A2','A3',8725,16,22],['A3','A4',8725,22,30],['A4','A5',8725,30,43],['A5','A6',8725,43,47],['A6','A7',8725,47,55.9],['A7','A8',8726,0,12],
+['A8','A7',8727,0,1],['A7','A6',8727,1,8],['A6','A5',8727,8,13.1],
+['A5','A4',8728,0,14],['A4','A3',8728,14,24],['A3','A2',8728,24,28],['A2','A1',8728,28,34],['A1','H',8728,34,45.5],
+['H','B1',8729,0,0.6],['B1','B2',8729,0.6,10],['B2','B3',8729,10,16],['B3','B4',8729,16,25],['B4','B5',8729,25,30],['B5','B6',8729,30,36],['B6','B7',8729,36,46.4],
+['B7','C1',8730,0,2],['C1','C3',8730,2,18],['C3','C4',8730,18,24],['C4','C5',8730,24,27.6],
+['C5','C4',8731,0,0.5],['C4','C3',8731,0.5,2.5],['C3','C1',8731,2.5,14],['C1','C2',8731,14,23.5],
+['C2','C1',8730,1.4,2],['C1','B6',8732,0,0.6],['B7','B6',8732,0,0.6],
+['B6','B5',8732,0.6,7],['B5','B4',8732,7,12],['B4','B3',8732,12,20],['B3','B2',8732,20,28],['B2','B1',8732,28,36],['B1','H',8732,36,39.85],
+['H','M2',8736,0,14],['M2','D0',8736,14,29],['D0','D1',8736,29,33],['D1','D2',8736,33,41],['D2','D3',8736,41,45],['D3','D4',8736,45,48],['D4','D5',8736,48,57],['D5','D6',8736,57,70],['D6','D7',8736,70,82],['D7','D8',8736,82,90.5],
+['D8','D7',8739,0,0.5],['D7','D6',8739,0.5,10],['D6','D5',8739,10,22],['D5','D4',8739,22,32],['D4','D3',8739,32,35],['D3','D2',8739,35,39],['D2','D1',8739,39,46],['D1','D0',8739,46,51],['D0','M2',8739,51,62],['M2','H',8739,62,66.1],
+['E1','F5',8740,0,12],['F5','F6',8740,12,22.8],['F6','G1',8741,0,17],['G1','F6',8741,17,43.2],
+['F6','F7',8742,0,8],['F7','F8',8742,8,18],['F8','W1',8742,18,26],['W1','W3',8742,26,32],['W3','W4',8742,32,48.8],
+['W4','W3',8743,0,9],['W3','W1',8743,9,17],['W1','F8',8743,17,21.05],
+['F8','F7',8744,0,8],['F7','F6',8744,8,18],['F6','F5',8744,18,26],['F5','E1',8744,26,38.8],
+['E1','F4',8745,0,6],['F4','EL2',8745,6,12],['EL2','F3',8745,12,18],['F3','F2',8745,18,28],['F2','F1',8745,28,36],['F1','X1',8745,36,47],
+['X1','N1',8746,0,16],['N1','N2',8746,16,36],['N2','N3',8746,36,40],['N3','N4',8746,40,62.8],['N4','N5',8747,0,11.45],
+['N5','N3',8750,0,2.5],['N4','N3',8750,0,2.5],['N3','N2',8750,2.5,7],['N2','N1',8750,7,22],['N1','X1',8750,22,46.7],
+['X1','F1',8751,0,4],['F1','F2',8751,4,15],['F2','F3',8751,15,25],['F3','EL2',8751,25,33],['EL2','F4',8751,33,37],['F4','E1',8751,37,47.8],
+['T0','K1',8753,0,8],['K1','K2',8753,8,20.1],['K2','SZ',8754,0,20.4],['SZ','K2',8755,0,15.1],
+['K2','K3',8756,0,6],['K3','K4',8756,6,16],['K4','KW',8756,16,24],['KW','KS',8756,24,33],['KS','KR',8756,33,51.7],
+['KR','KS',8757,0,12],['KS','KW',8757,12,22],['KW','K4',8757,22,27],['K4','K3',8757,27,37],['K3','K2',8757,37,48.9],
+['K2','K1',8758,0,6],['K1','T0',8758,6,16.5],
+['T0','TG',8759,0,2.5],['TG','L12',8759,2.5,6],['L12','EL3',8759,6,13],['EL3','L11',8759,13,17],['L11','L10',8759,17,27],['L10','L9',8759,27,36],['L9','TE',8759,36,47.2],
+['TE','Q1',8760,0,14],['Q1','Q2',8760,14,44],['Q2','Q3',8760,44,55.2],['Q3','Q4',8761,0,10.8],['Q4','Q3',8762,0,6.3],
+['Q3','R1',8763,0,20],['R1','R2',8763,20,38],['R2','R3',8763,38,50],['R3','R4',8763,50,56.4],
+['R4','Q3',8764,0,18],['Q3','Q2',8764,18,28],['Q2','Q1',8764,28,46],['Q1','TE',8764,46,63],['TE','L9',8764,63,69],
+['L9','L10',8765,0,15],['L10','L11',8765,15,26],['L11','EL3',8765,26,34],['EL3','L12',8765,34,39],['L12','TG',8765,39,44],['TG','T0',8765,44,48.7],
+['U0','U8',8767,0,4],['U8','UE',8767,4,10],['UE','U7',8767,10,14],['U7','U6',8767,14,23],['U6','U5',8767,23,34],['U5','UW',8767,34,51.2],
+['UW','U5',8768,0,6],['U5','U6',8768,6,14],['U6','U7',8768,14,24],['U7','UE',8768,24,30],['UE','U8',8768,30,35],['U8','U0',8768,35,47.8],
+['U0','U10',8769,0,7],['U10','UJ',8769,7,18.1],['UJ','UD',8770,0,22],['UD','UJ',8770,22,45.7],
+['UJ','U11',8771,0,0.6],['U11','U12',8771,0.6,9],['U12','U13',8771,9,15],['U13','US',8771,15,22],['US','UT',8771,22,34],['UT','UR',8771,34,48.6],
+['UR','UT',8772,0,10],['UT','US',8772,10,18],['US','U13',8772,18,21],['U13','U12',8772,21,29],['U12','U11',8772,29,38],['U11','U10',8772,38,48],['U10','U0',8772,48,62.9],['UJ','U10',8772,42,48]
+].map(([f,t,c,s,e])=>({f,t,c,s,e}));
+// 계단으로 층 이동 (오르내리는 영상이 없어서 이동 화면으로 보여줌)
+E.push({f:'S',t:'E1',st:'up',c:8745,s:0,e:0,txt:'중앙계단으로 2층까지 올라가요'},{f:'E1',t:'S',st:'down',c:8724,s:0,e:0,txt:'중앙계단으로 1층까지 내려가요'},{f:'E1',t:'T0',st:'up',c:8759,s:0,e:0,txt:'중앙계단으로 3층까지 올라가요'},{f:'T0',t:'E1',st:'down',c:8745,s:0,e:0,txt:'중앙계단으로 2층까지 내려가요'},{f:'T0',t:'U0',st:'up',c:8767,s:0,e:0,txt:'중앙계단으로 4층까지 올라가요'},{f:'U0',t:'T0',st:'down',c:8759,s:0,e:0,txt:'중앙계단으로 3층까지 내려가요'});
+// 갈림길에서 하는 말
+const SAY={
+'L>H':'정문으로 들어와 로비까지 직진','H>S':'로비에서 정면 중앙계단으로','S>H':'계단에서 돌아 로비로','H>L':'로비에서 정문 유리문 쪽으로',
+'H>A1':'로비에서 독도 벽화 쪽 복도(보건실 쪽)로 들어가기','A1>H':'복도를 따라 로비로 나가기',
+'H>B1':'로비에서 인쇄실 쪽 복도(행정실 쪽)로 들어가기','B1>H':'인쇄실을 지나 로비로 나가기',
+'A6>A7':'끝 계단 옆 홀 쪽으로 꺾기','A7>A8':'파란 소파를 지나 유리문 출입구로','A8>A7':'출입구에서 돌아 홀로','A7>A6':'홀에서 계단 쪽으로 돌아가기','A6>A5':'계단 앞에서 복도로 다시 들어가기',
+'B7>C1':'끝 계단 앞에서 나무벽 복도로 꺾기','C1>C2':'회의실 앞에서 트로피 진열장 쪽 출입구로','C2>C1':'출입구에서 나무벽 복도로',
+'C1>B6':'나무벽 복도에서 본관 복도로 돌아가기','H>M2':'로비에서 가운데 길로 쭉 (인쇄실·교무실 3 사이)','M2>D0':'유리문 앞에서 왼쪽 계단으로 지하 1층까지 내려가기','D0>M2':'계단으로 1층까지 올라가기','M2>H':'뒤쪽 출입구에서 로비로','D7>D8':'복도 끝 계단 쪽으로','D8>D7':'계단 앞에서 돌아서기','B7>B6':'계단 앞에서 본관 복도로 돌아가기','C5>C4':'복도 끝에서 돌아서기',
+'S>E1':'중앙계단으로 2층까지 올라가기','E1>S':'중앙계단으로 1층까지 내려가기',
+'F6>G1':'2-6 앞에서 연결통로로 들어가 자이언트홀까지','G1>F6':'연결통로를 지나 2층 복도로 돌아가기',
+'F8>W1':'복도 끝 문을 지나 계단 쪽으로','W1>W3':'교과교실 2를 지나 쉼터로','W3>W4':'쉼터 옆 복도로 쭉 가서 도서관 앞까지','W4>W3':'도서관 앞에서 돌아 쉼터로','W3>W1':'쉼터에서 계단 쪽으로','W1>F8':'문을 지나 2층 복도로',
+'X1>N1':'2학년 교무실 앞에서 신관 복도로 들어가기','N3>N4':'복도 끝 노란 아치까지','N4>N5':'아치 옆 화장실·계단 쪽으로','N1>X1':'신관 복도를 지나 본관 2층으로','N5>N3':'신관 복도로 돌아가기','N4>N3':'신관 복도로 돌아가기',
+'E1>T0':'중앙계단으로 3층까지 올라가기','T0>E1':'중앙계단으로 2층까지 내려가기',
+'K2>SZ':'1-2 앞에서 연결통로로 들어가 샐피존 III까지','SZ>K2':'연결통로를 지나 3층 복도로 돌아가기',
+'K4>KW':'복도 끝 문을 지나 계단 쪽으로','KW>KS':'교과교실 4를 지나 자습 공간으로','KS>KR':'긴 책상을 따라 제1열람실까지','KR>KS':'열람실 앞에서 돌아 자습 공간으로','KW>K4':'문을 지나 3층 복도로',
+'TE>Q1':'창의융합정보실 앞에서 신관 복도로 들어가기','Q2>Q3':'복도 끝 실험 가운 보관함까지','Q3>Q4':'화장실 쪽으로 조금 더','Q4>Q3':'돌아서 계단 쪽으로',
+'Q3>R1':'계단으로 4층 미술실까지 올라가기 (이 계단으로만 갈 수 있어요)','R2>R3':'미술실 B 쪽으로','R3>R4':'미술실 B 옆 계단으로','R4>Q3':'계단으로 3층 신관까지 내려가기','Q1>TE':'신관 복도를 지나 본관 3층으로','TE>L9':'본관 3층 복도로',
+'T0>U0':'중앙계단으로 4층까지 올라가기','U0>T0':'중앙계단으로 3층까지 내려가기',
+'U5>UW':'복도 끝 Wee클래스 · 진로활동실까지','UW>U5':'돌아서 복도로',
+'U10>UJ':'1-10을 지나 연결통로 문 앞까지','UJ>UD':'연결통로를 건너 드림홀까지','UD>UJ':'연결통로를 지나 4층 복도로','UJ>U11':'복도로 쭉 (1-11 쪽)','UJ>U10':'복도로 쭉 (1-10 쪽)',
+'U13>US':'복도 끝 스튜디오 · 계단 앞까지','US>UT':'문을 지나 자습 공간으로','UT>UR':'긴 책상을 따라 안쪽까지','UR>UT':'돌아서 자습 공간으로','UT>US':'문을 지나 스튜디오 앞으로'
+};
+const say=e=>SAY[e.f+'>'+e.t]||`${P[e.t].n}까지 직진`;
+// 지나가며 뜨는 이름표: [영상, 시작, 끝, 이름, 위치]
+const TAGS=[
+[8723,4.5,7,'교훈 벽 「곧은마음·바른길」','C'],[8723,7.5,10,'전시 벽','C'],[8723,11.5,15,'트로피 · 교표 화단','L'],[8723,15,17.1,'중앙계단','C'],
+[8724,10,14,'정문 현관','C'],
+[8725,0,4,'독도 벽화','L'],[8725,10,13.5,'교무실 3','R'],[8725,15,18.5,'엘리베이터','L'],[8725,20,23.5,'교무실 4','R'],[8725,28,32,'보건실','R'],[8725,40.5,44.5,'휴게실','R'],[8725,44.5,48,'계단','L'],[8725,51,56,'융합탐구실','L'],
+[8726,0,2.5,'융합탐구실','L'],[8726,3,7.5,'교과교실 6','L'],[8726,8,12.1,'출입구','C'],
+[8727,0,2.5,'융합탐구실','R'],[8727,3.5,7,'교과교실 6','R'],[8727,7,10.5,'계단 (위·아래층)','L'],
+[8728,0,2.5,'휴게실','L'],[8728,12,16,'보건실','L'],[8728,21.5,25,'교무실 4','L'],[8728,25.5,29,'엘리베이터','R'],[8728,30.5,35,'교무실 3','L'],[8728,38,45.5,'1층 로비','C'],
+[8729,0,2.5,'인쇄실','R'],[8729,3,5.5,'정수기','R'],[8729,8,11.5,'행정실','L'],[8729,14,17.5,'교장실','L'],[8729,21,27,'교무실 II','L'],[8729,28,31.5,'문서고','R'],[8729,33,37.5,'민원상담실 · 교감실','L'],[8729,39,46.5,'계단','R'],
+[8730,0,3,'회의실','R'],[8730,3,5.5,'출입구','L'],[8730,16,20,'교사 연구실','L'],[8730,19.5,22,'해오름반 2','R'],[8730,22,24.5,'화장실','C'],[8730,25,27.7,'해오름반 1','C'],
+[8731,0,3,'교사 연구실','R'],[8731,11,15,'회의실','L'],[8731,17,20,'트로피 진열장','L'],[8731,19.5,23.6,'출입구','C'],
+[8732,0,3,'민원상담실 · 교감실','R'],[8732,6,9.5,'문서고','L'],[8732,11,14.5,'교무실 II','R'],[8732,19,22.5,'교장실','R'],[8732,25,29,'행정실','R'],[8732,32,35,'정수기','L'],[8732,35,38,'인쇄실','L'],[8732,37.5,39.9,'1층 로비','C'],
+[8736,0,3,'계단 (위층)','L'],[8736,3,6.5,'교직원 화장실','R'],[8736,9,14,'뒤쪽 출입구','C'],[8736,16,27,'지하 1층 가는 계단','C'],[8736,27,30,'대피소','C'],[8736,31,35,'기계실 · 저수조실','L'],[8736,39,43,'다목적실','R'],[8736,43.5,46.5,'엘리베이터','L'],[8736,45.5,49,'학생회의실','R'],[8736,54,58,'음악실 2','R'],[8736,66,71,'음악실 1','R'],[8736,78,81,'국악관현악단실','C'],[8736,81,83.5,'휴게실','R'],[8736,84,90.5,'계단','C'],
+[8739,0,1.5,'휴게실','C'],[8739,1.5,4,'국악타악실','R'],[8739,7,11,'음악실 1','L'],[8739,20,24,'음악실 2','L'],[8739,30.5,33.5,'학생회의실','L'],[8739,33.5,36,'엘리베이터','R'],[8739,37,40,'다목적실','L'],[8739,44,47.5,'기계실 · 저수조실','R'],[8739,48,51,'대피소','C'],[8739,52,57,'1층으로 올라가는 계단','C'],[8739,57.5,62,'뒤쪽 출입구','C'],[8739,63,66.2,'1층 로비','C'],
+[8740,0,3,'교육방송실 (JBS)','L'],[8740,3.5,7,'상담실','R'],[8740,10,14,'2-5','L'],[8740,18,22.8,'2-6','L'],[8740,19,22.8,'자이언트홀 →','R'],
+[8741,0,6,'자이언트홀 가는 연결통로','C'],[8741,8,12,'엘리베이터 · 계단','L'],[8741,12,19,'자이언트홀','C'],[8741,33,40,'2층 복도로 돌아가는 통로','C'],
+[8742,6,9.5,'2-7','L'],[8742,15,19,'2-8','L'],[8742,21,24,'서쪽 계단','R'],[8742,23.5,27,'교과교실 2','R'],[8742,27,30.5,'쉼터','C'],[8742,30.5,33,'교과교실 1','R'],[8742,40,48.8,'도서관','C'],
+[8743,6,10,'쉼터','C'],[8743,13.5,18,'교과교실 2 · 서쪽 계단','L'],[8743,19.5,21.1,'2-8','R'],
+[8744,7,10,'2-7','R'],[8744,16.5,20,'2-6','R'],[8744,24.5,28,'2-5','R'],[8744,31,35,'중앙계단','L'],[8744,34.5,38.8,'교육방송실 (JBS)','R'],
+[8745,0,2.5,'교육방송실 (JBS)','R'],[8745,3.5,7,'2-4','R'],[8745,11,14.5,'엘리베이터','L'],[8745,15.5,19,'2-3','R'],[8745,25.5,29,'2-2','R'],[8745,34.5,38,'2-1','R'],[8745,41,47,'동쪽 계단 · 2학년 교무실','C'],
+[8746,0,4,'신관 가는 길','C'],[8746,8,14,'신관 복도','C'],[8746,34,37.5,'무한상상실','R'],[8746,37.5,41,'지구과학 실험실','L'],[8746,50,56,'지능형 과학실','R'],[8746,53,57,'화장실','L'],
+[8747,0,3,'화장실 · 교직원 화장실','R'],[8747,8.5,11.5,'신관 계단','C'],
+[8750,5,8,'무한상상실','L'],[8750,7.5,10,'지구과학 실험실','R'],[8750,14,22,'신관 복도','C'],[8750,30,36,'본관 2층으로','C'],[8750,38,44,'2학년 교무실 · 동쪽 계단','C'],
+[8751,2,5.5,'2-1','L'],[8751,13,17,'2-2','L'],[8751,23,27,'2-3','L'],[8751,31,35,'엘리베이터','R'],[8751,35.5,39,'2-4','L'],[8751,39.5,43,'교육방송실 (JBS)','L'],[8751,43.5,47.8,'중앙계단','R'],
+[8753,0,3,'상담실','R'],[8753,5.5,9,'1-1','L'],[8753,15.5,19,'1-2','L'],
+[8754,0,6,'샐피존 III 가는 연결통로','C'],[8754,10,15,'샐피존 III','L'],[8754,16,20.4,'엘리베이터 · 계단','C'],
+[8755,3,15.1,'3층 복도로 돌아가는 통로','C'],
+[8756,3.5,7,'1-3','L'],[8756,13.5,17,'1-4','L'],[8756,18,23,'서쪽 계단','R'],[8756,23,26,'교과교실 4','L'],[8756,26,33,'교과교실 3','R'],[8756,34,41,'자습 공간','C'],[8756,48,51.8,'제1열람실','R'],
+[8757,6,18,'자습 공간','C'],[8757,20,23,'교과교실 4 · 서쪽 계단','L'],[8757,25,28,'1-4','R'],[8757,35,38,'1-3','R'],[8757,45,49,'1-2','R'],
+[8758,3.5,7,'1-1','R'],[8758,11,14,'상담실','L'],[8758,13.5,16.6,'중앙계단','L'],
+[8759,0,3,'1학년 교무실','R'],[8759,4,7.5,'2-12','R'],[8759,11,14.5,'엘리베이터','L'],[8759,15.5,19,'2-11','R'],[8759,25.5,29,'2-10','R'],[8759,33.5,37,'2-9','R'],[8759,42,47.3,'동쪽 계단 · 창의융합정보실','C'],
+[8760,0,4,'창의융합정보실 1','L'],[8760,8,13,'창의융합정보실 2','L'],[8760,15,22,'신관 복도','C'],[8760,41,46,'과학교과교실','R'],[8760,49,55.3,'4층 미술실 가는 계단','C'],
+[8761,1.5,5,'화장실','L'],[8761,5,9,'과학교과교실(생명)','R'],
+[8762,0,6.4,'4층 미술실 가는 계단 쪽으로','C'],
+[8763,0,16,'4층으로 올라가는 계단','C'],[8763,18,26,'4층 미술실 쪽','C'],[8763,33,37,'미술실 A','L'],[8763,35,39,'교과교실 7','R'],[8763,47,51,'화장실','L'],[8763,49,52,'미술실 B','R'],[8763,52,56.5,'3층으로 내려가는 계단','C'],
+[8764,0,15,'3층으로 내려가는 계단','C'],[8764,22,30,'과학교과교실','R'],[8764,32,46,'신관 복도','C'],[8764,55,63,'동쪽 계단 · 창의융합정보실','C'],[8764,64,69,'본관 3층 복도','C'],
+[8765,3,6,'2-9','L'],[8765,13.5,17,'2-10','L'],[8765,23.5,27,'2-11','L'],[8765,31.5,35,'엘리베이터','R'],[8765,35.5,39,'2-12','L'],[8765,40,44.5,'1학년 교무실','L'],[8765,45,48.8,'상담실 · 중앙계단','C'],
+[8767,0,2.5,'1-9','R'],[8767,2.5,6,'1-8','R'],[8767,8.5,12,'엘리베이터','L'],[8767,12.5,16,'1-7','R'],[8767,20.5,25,'1-6','R'],[8767,32.5,36,'1-5','R'],[8767,40,46,'Wee클래스','C'],[8767,46,49.5,'샐비어 진로활동실','R'],[8767,49.5,51.3,'계단','C'],
+[8768,2.5,7,'1-5','L'],[8768,11,15.5,'1-6','L'],[8768,22.5,26,'1-7','L'],[8768,28.5,32,'엘리베이터','R'],[8768,32,37,'1-8','L'],[8768,41,47.9,'중앙계단 · 1-9','C'],
+[8769,0,2.5,'1-9','L'],[8769,1.5,4,'강사대기실','R'],[8769,5.5,9,'1-10','L'],[8769,14,18.2,'드림홀 가는 통로','R'],
+[8770,0,8,'드림홀 가는 연결통로','C'],[8770,12,16,'세미나실 2','L'],[8770,18,24,'세미나실 1 · 드림홀','C'],[8770,32,45.8,'4층 복도로 돌아가는 통로','C'],
+[8771,0,2.5,'1-11','L'],[8771,7.5,11,'1-12','L'],[8771,14,17,'1-13','L'],[8771,18,25,'온라인 공동교육과정 스튜디오','L'],[8771,21,25,'계단','R'],[8771,28,33,'교과교실 5','R'],[8771,33,41,'자습 공간','C'],
+[8772,0,12,'자습 공간','C'],[8772,14,19,'계단 · 온라인 공동교육과정 스튜디오','C'],[8772,19,22,'1-13','R'],[8772,27,30,'1-12','R'],[8772,36,39,'1-11','R'],[8772,46.5,50,'1-10','R'],[8772,54,57,'강사대기실','L'],[8772,57,60,'1-9','R'],[8772,60,63,'중앙계단','C']
+].map(([c,a,b,n,s])=>({c,a,b,n,s}));
+const GROUPS=[['교실 · 학생 공간',1],['선생님 · 행정',0],['이동 · 출입',2],['지하 1층',3]];
+const FLOORS=[['B1','지하 1층'],['1','1층'],['2','2층'],['3','3층'],['4','4층']];
+const fname=f=>(FLOORS.find(x=>x[0]===f)||[0,f+'층'])[1];
+
+const $=i=>document.getElementById(i);
+const v=$('v'),stage=$('stage');
+v.muted=true;v.playsInline=true;
+let cur='L',prev=null,busy=false,route=null,look=0,clip=null,edge=null;const scale=1.12;
+const SRC={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const out=id=>E.filter(e=>e.f===id);
+
+let mapFloor=null;
+function drawMap(f){if(f===mapFloor&&ART()===lastArt)return;mapFloor=f;lastArt=ART();
+$('mapF1').style.display=f==='1'?'':'none';$('mapB1').style.display=f==='B1'?'':'none';$('mapF2').style.display=f==='2'?'':'none';$('mapF3').style.display=f==='3'?'':'none';$('mapF4').style.display=f==='4'&&!ART()?'':'none';$('mapF4a').style.display=f==='4'&&ART()?'':'none';
+$('dots').innerHTML=Object.entries(P).filter(([k,p])=>p.f===f&&GRP(k)).map(([k,p])=>`<circle class="nd" data-k="${k}" cx="${p.x}" cy="${p.y}" r="5" fill="#3D3A7A"><title>${esc(p.n)}</title></circle>`).join('');
+{const ks=Object.entries(P).filter(([k,p])=>p.f===f&&GRP(k)).sort((a,b)=>a[1].x-b[1].x||a[1].y-b[1].y);
+const SH={UJ:'통로',US:'스튜디오',UT:'교과교실 5',UR:'자습 공간',UD:'드림홀'};
+const sh=(k,n)=>{if(SH[k])return SH[k];n=n.split(' · ')[0].split(' (')[0];return n.length>7?n.slice(0,6)+'…':n};
+let flip=0;
+$('dlab').innerHTML=ks.map(([k,p])=>{const vert=ks.some(([k2,q])=>k2!==k&&Math.abs(q.x-p.x)<4&&Math.abs(q.y-p.y)<40);
+if(vert)return `<text x="${p.x+9}" y="${p.y+3}" text-anchor="start">${esc(sh(k,p.n))}</text>`;
+flip++;return `<text x="${p.x}" y="${p.y+(flip%2?-9:15)}" text-anchor="middle">${esc(sh(k,p.n))}</text>`}).join('')}
+$('pfloor').textContent='제주중앙여고 '+fname(f)+' 로드뷰';
+$('fl1').classList.toggle('on',f==='1');$('flB1').classList.toggle('on',f==='B1');$('fl2').classList.toggle('on',f==='2');$('fl3').classList.toggle('on',f==='3');$('fl4').classList.toggle('on',f==='4');
+drawRoute();}
+let routeKeys=null;
+function drawRoute(){if(!routeKeys){$('route').setAttribute('d','');return}
+let d='',pen=false;for(const k of routeKeys){if(P[k].f===mapFloor&&GRP(k)){d+=(pen?'L':'M')+P[k].x+' '+P[k].y;pen=true}else pen=false}
+$('route').setAttribute('d',d);}
+drawMap('1');
+const card=k=>pg(k)===PAGE?`<button class="dest" data-k="${k}"><b>${esc(P[k].n)}</b><span>${esc(P[k].d)}</span></button>`:`<a class="dest" data-k="${k}" href="${URL_[pg(k)]}#g-${k}" target="_blank" rel="noopener"><b>${esc(P[k].n)} ↗</b><span>${esc(fname(pg(k)==='1'&&P[k].f==='B1'?'B1':pg(k)))} 로드뷰에서 열기</span></a>`;
+const link4='';
+const floorHTML=f=>{const ks=Object.keys(P).filter(k=>P[k].f===f&&k!=='L');if(f==='4')return GROUPS.map(([t,g])=>{const gs=ks.filter(k=>P[k].g===g);return gs.length?`<div class="grp"><h3>${t}</h3><div class="grid">${gs.map(card).join('')}</div></div>`:''}).join('')+link4;
+if(!ks.length)return f==='4'?'<div class="note">4층은 따로 만든 4층 로드뷰에서 볼 수 있어요.<br><a href="https://claude.ai/artifact/LDj7ju6irsEa37Yg3o7E9j" target="_blank" rel="noopener">4층 로드뷰 열기</a></div>':`<div class="note">${fname(f)}은 아직 촬영 영상이 없어요.</div>`;
+return GROUPS.map(([t,g])=>{const num=k=>{const m=/^(\d)-(\d+)$/.exec(P[k].n);return m?+m[1]*100+ +m[2]:999};const gs=ks.filter(k=>P[k].g===g).sort((x,y)=>num(x)-num(y));return gs.length?`<div class="grp"><h3>${t}</h3><div class="grid">${gs.map(card).join('')}</div></div>`:''}).join('');};
+let tabF=PAGE;
+function drawTabs(){$('ftabs').innerHTML=FLOORS.map(([f,n])=>`<button role="tab" data-f="${f}" aria-selected="${f===tabF}" class="${Object.values(P).some(p=>p.f===f)?'':'off'}">${n}</button>`).join('');$('groups').innerHTML=floorHTML(tabF)}
+drawTabs();
+$('ftabs').onclick=e=>{const b=e.target.closest('button');if(b){tabF=b.dataset.f;drawTabs()}};
+$('mlist').innerHTML=FLOORS.filter(([f])=>Object.values(P).some(p=>p.f===f)).map(([f,n])=>`<h3 style="margin:18px 0 8px;font-size:28px;color:#3D3A7A">${n}</h3><div class="grid">${Object.keys(P).filter(k=>P[k].f===f).map(card).join('')}</div>`).join('');
+
+function show(){
+const p=P[cur];$('pname').textContent=p.n;if(!busy)$('pdesc').textContent=p.d;
+const o=out(cur),t=v.currentTime;
+const fw=busy?null:o.find(e=>!e.st&&e.c===clip&&Math.abs(e.s-t)<0.4&&e.e-e.s>1);
+const bk=busy?null:o.find(e=>e.t===prev&&e!==fw);
+$('fwd').hidden=!fw;$('bwd').hidden=!bk;
+$('fwd').onclick=fw?()=>{cancel();walk([fw])}:null;
+$('bwd').onclick=bk?()=>{cancel();walk([bk])}:null;
+if(fw)$('fwd').setAttribute('aria-label',P[fw.t].n+' 쪽으로 앞으로');
+if(bk)$('bwd').setAttribute('aria-label',P[bk.t].n+' 쪽으로 돌아가기');
+const rest=busy?[]:o.filter(e=>e!==fw&&e!==bk);
+$('branches').innerHTML=rest.map(e=>`<button class="br" data-i="${E.indexOf(e)}">${e.st?(e.st==='up'?'↑ ':'↓ ')+fname(P[e.t].f)+'으로 (계단)':'→ '+esc(P[e.t].n)}</button>`).join('');
+document.querySelectorAll('#mlist .dest').forEach(b=>b.style.outline=b.dataset.k===cur?'3px solid #2E6E8E':'');
+}
+function applyLook(){const m=(scale-1)/2*stage.clientWidth;look=Math.max(-m,Math.min(m,look));v.style.transform=`translateX(${look}px) scale(${scale})`}
+
+// 이름표 + 미니맵 점 (걷는 동안 따라 움직임)
+let lastTags='';
+function tick(){
+const t=v.currentTime,on=TAGS.filter(g=>g.c===clip&&t>=g.a&&t<=g.b);
+const key=on.map(g=>g.n+g.s).join('|');
+if(key!==lastTags){lastTags=key;$('tags').innerHTML=on.map(g=>`<div class="tag ${g.s}"><b>${esc(g.n)}</b><i>${g.s==='L'?'← 왼쪽':g.s==='R'?'오른쪽 →':'정면'}</i></div>`).join('')}
+let x=P[cur].x,y=P[cur].y;
+if(edge&&!edge.st&&edge.c===clip&&edge.e-edge.s>0.8){const k=Math.max(0,Math.min(1,(t-edge.s)/(edge.e-edge.s))),a=P[edge.f],b=P[edge.t];x=a.x+(b.x-a.x)*k;y=a.y+(b.y-a.y)*k}
+let fl=P[cur].f;
+if(edge&&edge.c===clip&&edge.e-edge.s>0.8){const a=P[edge.f],b=P[edge.t];if(a.f!==b.f){const k=(t-edge.s)/(edge.e-edge.s);fl=k<0.5?a.f:b.f;const q=k<0.5?a:b;x=q.x;y=q.y}}
+drawMap(fl);
+$('me').setAttribute('cx',x);$('me').setAttribute('cy',y);
+requestAnimationFrame(tick);
+}
+
+const wait=(ev,ms=1500)=>new Promise(r=>{v.addEventListener(ev,r,{once:true});setTimeout(r,ms)});
+async function setClip(c){if(clip===c)return;await need(c);if(busy&&edge)$('pdesc').textContent=edge.st?edge.txt:say(edge);clip=c;v.src=SRC[c];v.load();await wait('loadeddata',4000)}
+async function seek(t){if(Math.abs(v.currentTime-t)<0.02)return;v.currentTime=t;await wait('seeked')}
+let token=0;
+function cancel(){$('stair').classList.remove('on');token++;route=null;edge=null;$('guide').classList.remove('on');(routeKeys=null,drawRoute());v.pause();busy=false}
+// 영상을 실제로 재생하고, 자동 재생이 막히면 한 장면씩 넘겨서라도 걸어가는 모습을 보여줌
+async function play(e,my){
+const rate=spd;v.playbackRate=rate;
+let ok=true;try{await v.play()}catch(x){ok=false}
+if(ok){const t0=v.currentTime;await new Promise(r=>setTimeout(r,350));if(v.currentTime-t0<0.05)ok=false}
+if(ok){await new Promise(r=>{const f=()=>{if(my!==token)return r();if(v.currentTime>=e.e-0.05||v.ended){v.pause();r()}else requestAnimationFrame(f)};f()});return}
+v.pause();
+while(my===token&&v.currentTime<e.e-0.05){const s=performance.now();await seek(Math.min(e.e,v.currentTime+spd/10));const d=100-(performance.now()-s);if(d>0)await new Promise(r=>setTimeout(r,d))}
+}
+const local=e=>e.st?(pg(e.f)===PAGE&&pg(e.t)===PAGE):CL.includes(e.c);
+let EMB=null;
+function handoff(e,dest){
+const tp=e.st?pg(e.t):Object.keys(PCL).find(p=>PCL[p].includes(e.c)),st=e.st?e.t:e.f;
+if(EMB){try{EMB.emit({go:tp,s:st,g:dest||''})}catch(x){}}
+$('htext').textContent=e.st?e.txt:`${fname(tp)} 로드뷰로 이어서 가요`;
+$('hsub').textContent=`${fname(tp==='1'?'1':tp)} 로드뷰 페이지가 열리면 이어서 ${dest?P[dest].n+'까지 ':''}안내해요`;
+$('hgo').href=URL_[tp]+'#s-'+st+(dest?'-g-'+dest:'');$('hgo').textContent=`${fname(tp)} 로드뷰로 이동 →`;
+$('hand').classList.toggle('emb',!!EMB);$('hand').classList.add('on');busy=false;edge=null;$('guide').classList.remove('on');show();
+}
+async function walk(list,label){
+const my=++token;busy=true;
+if(label){routeKeys=[list[0].f,...list.map(e=>e.t)];drawRoute()}
+routeClips=[...new Set(list.map(e=>e.c))];(async()=>{for(const c of routeClips.slice(0,3)){if(my!==token)break;await grab(c)}})();
+for(let i=0;i<list.length;i++){
+if(my!==token)return;
+const e=list[i];if(!local(e)){handoff(e,label?route:null);return}edge=e;
+if(label){$('gtext').textContent=`${label}까지 안내 중 · ${i+1}/${list.length}`;$('gnow').textContent=say(e);$('gnext').textContent=list[i+1]?say(list[i+1]):'도착!'}
+$('pdesc').textContent=say(e);show();
+if(e.st){$('sarrow').textContent=e.st==='up'?'↑':'↓';$('stext').textContent=e.txt;$('ssub').textContent=`${P[e.f].n} → ${P[e.t].n}`;$('stair').classList.add('on');v.pause();
+const t0=performance.now();await setClip(e.c);await seek(e.s);const d=2600/spd-(performance.now()-t0);if(d>0)await new Promise(r=>setTimeout(r,d));$('stair').classList.remove('on');if(my!==token)return;prev=e.f;cur=e.t;continue}
+if(clip!==e.c||Math.abs(v.currentTime-e.s)>0.4){v.classList.add('fade');await new Promise(r=>setTimeout(r,250));await setClip(e.c);await seek(e.s);v.classList.remove('fade')}
+if(my!==token)return;
+if(e.e-e.s>0.8)await play(e,my);else await seek(e.e);
+if(my!==token)return;
+prev=e.f;cur=e.t;
+}
+edge=null;busy=false;show();
+if(label){route=null;$('gtext').textContent=`${label} 도착!`;$('gnow').textContent=P[cur].d;$('gnext').textContent='';$('pdesc').textContent='도착! '+P[cur].d;setTimeout(()=>{if(my===token){$('guide').classList.remove('on');(routeKeys=null,drawRoute())}},5000)}
+}
+// 걷기 배속 (x1.0 · x1.5 · x2.0), 고른 값은 이 기기에 기억
+let spd=1;try{const s=+localStorage.getItem('rv-speed');if([1,1.5,2].includes(s))spd=s}catch(x){}
+function drawSpeed(){document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===spd))}
+drawSpeed();
+$('speed').onclick=e=>{const b=e.target.closest('button');if(!b)return;spd=+b.dataset.s;v.playbackRate=spd;drawSpeed();try{localStorage.setItem('rv-speed',spd)}catch(x){}};
+// 사용 방법 창
+function helpOpen(o){$('hdlg').classList.toggle('on',o);if(o)$('hclose').focus();else $('help').focus()}
+$('help').onclick=()=>helpOpen(true);$('hclose').onclick=()=>helpOpen(false);
+$('hdlg').onclick=e=>{if(e.target.id==='hdlg')helpOpen(false)};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('hdlg').classList.contains('on'))helpOpen(false)});
+// 가장 빠른 길
+function path(a,b){
+const dist={[a]:0},via={},left=new Set(Object.keys(P));
+while(left.size){let u=null;for(const k of left)if(dist[k]!=null&&(u===null||dist[k]<dist[u]))u=k;if(u===null||u===b)break;left.delete(u);
+for(const e of out(u)){const w=e.st?20:(e.e-e.s)+(e.e-e.s<1?3:0);if(dist[e.t]==null||dist[u]+w<dist[e.t]){dist[e.t]=dist[u]+w;via[e.t]=e}}}
+const list=[];let k=b;while(k!==a){const e=via[k];if(!e)return null;list.unshift(e);k=e.f}return list;
+}
+function guideTo(k){
+if(k===cur){toggleMenu(false);return}
+const list=path(cur,k);if(!list)return;
+cancel();toggleMenu(false);route=k;$('guide').classList.add('on');walk(list,P[k].n);
+}
+$('gstop').onclick=()=>{cancel();show()};
+$('branches').onclick=e=>{const b=e.target.closest('.br');if(b){cancel();walk([E[+b.dataset.i]])}};
+let selK=null;
+function mapOpen(o){$('map').classList.toggle('big',o);$('mapBack').classList.toggle('on',o);$('msel').classList.remove('on');selK=null;
+if(o){$('mtitle').textContent=fname(mapFloor||'1')+' 전체 지도';$('mapX').focus()}}
+$('mapBig').onclick=e=>{e.stopPropagation();mapOpen(true)};
+$('mapX').onclick=e=>{e.stopPropagation();mapOpen(false)};
+$('mapBack').onclick=()=>mapOpen(false);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('map').classList.contains('big'))mapOpen(false)});
+$('map').addEventListener('click',e=>{if(!$('map').classList.contains('big')&&!e.target.closest('.nd'))mapOpen(true)});
+$('msel').querySelector('button').onclick=e=>{e.stopPropagation();if(selK){const k=selK;mapOpen(false);guideTo(k)}};
+$('msvg').onclick=e=>{const c=e.target.closest('.nd');if(!c||!$('intro').classList.contains('hide'))return;
+if($('map').classList.contains('big')){selK=c.dataset.k;$('mselN').textContent=P[selK].n;$('msel').classList.add('on')}else guideTo(c.dataset.k)};
+$('mlist').onclick=e=>{const b=e.target.closest('.dest');if(b){e.preventDefault();guideTo(b.dataset.k)}};
+function toggleMenu(o){$('menu').classList.toggle('open',o);$('menuBtn').setAttribute('aria-expanded',o)}
+$('menuBtn').onclick=()=>toggleMenu(!$('menu').classList.contains('open'));
+$('close').onclick=()=>toggleMenu(false);
+
+// 시작 화면
+function viewOf(n){const o=E.filter(e=>e.f===n&&!e.st&&local(e)).sort((a,b)=>(b.e-b.s)-(a.e-a.s))[0];if(o)return[o.c,o.s];const i=E.find(e=>e.t===n&&!e.st&&local(e));return i?[i.c,i.e]:[CL[0],0]}
+async function begin(k,from){
+$('intro').classList.add('hide');$('ready').classList.remove('on');
+const s=from&&P[from]&&pg(from)===PAGE?from:START[PAGE];
+cancel();$('pname').textContent=P[s].n;$('pdesc').textContent='영상 불러오는 중…';
+const [c,t]=s==='L'?[E[0].c,E[0].s]:viewOf(s);await setClip(c);
+try{await v.play();v.pause()}catch(x){}
+cur=s;prev=null;await seek(t);applyLook();show();
+if(k&&k!==s)guideTo(k);else $('fwd').focus();
+}
+$('hstay').onclick=()=>$('hand').classList.remove('on');
+// 다른 층 장소 카드: 메인 안에서는 메인이 그 층으로 바꿔 줌
+$('groups').addEventListener('click',e=>{const a=e.target.closest('a.dest');if(a&&EMB){e.preventDefault();try{EMB.emit({go:pg(a.dataset.k),s:'',g:a.dataset.k})}catch(x){}}});
+(async()=>{try{const em=await window.claude?.use?.('embed');if(!em)return;
+let last='';
+const go=i=>{if(!i||typeof i!=='object')return;EMB=em;document.body.classList.add('embedded');window.__bgm&&window.__bgm.off();
+const id=x=>typeof x==='string'&&/^[A-Za-z0-9]{1,6}$/.test(x)&&P[x]?x:null;
+const from=id(i.s),to=id(i.g),key=[from,to,i.n].join('|');if(key===last)return;last=key;
+$('ready').classList.remove('on');$('hand').classList.remove('on');
+if(from||to)begin(to&&pg(to)===PAGE?to:null,from)};
+go(em.input?.());em.onInput?.(go);
+}catch(x){}})();
+// 주소 끝 #g-목적지 또는 #s-출발-g-목적지 로 열리면 바로 이어서 안내
+(()=>{const m=/^#(?:s-([A-Za-z0-9]+))?-?(?:g-([A-Za-z0-9]+))?$/.exec(location.hash||'');if(!m||(!m[1]&&!m[2]))return;
+const from=m[1]&&P[m[1]]?m[1]:null,to=m[2]&&P[m[2]]?m[2]:null;if(!from&&!to)return;
+$('rtitle').textContent=to?`${P[to].n}까지 안내`:`${P[from].n}에서 둘러보기`;
+$('rsub').textContent=`${fname(PAGE==='1'?'1':PAGE)} 로드뷰 · 출발: ${P[from&&pg(from)===PAGE?from:START[PAGE]].n}`;
+$('rgo').textContent=to?'▶ 안내 시작':'▶ 걷기 시작';
+$('rgo').onclick=()=>begin(to,from);$('rhome').onclick=e=>{e.preventDefault();$('ready').classList.remove('on')};
+$('ready').classList.add('on');})();
+$('free').onclick=()=>begin(null);
+$('groups').onclick=e=>{const b=e.target.closest('.dest');if(b&&b.tagName==='BUTTON'&&!b.disabled)begin(b.dataset.k)};
+$('homeBtn').onclick=()=>{cancel();toggleMenu(false);$('intro').classList.remove('hide');$('intro').scrollTop=0};
+
+addEventListener('keydown',e=>{
+if(!$('intro').classList.contains('hide')||e.target.closest('#menu'))return;
+if(e.key==='ArrowUp'&&!$('fwd').hidden){e.preventDefault();$('fwd').click()}
+else if(e.key==='ArrowDown'&&!$('bwd').hidden){e.preventDefault();$('bwd').click()}
+else if(e.key==='ArrowLeft'){look+=60;applyLook()}else if(e.key==='ArrowRight'){look-=60;applyLook()}
+});
+let sx=null,sl=0;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#map,#mapBack,button,a'))return;sx=e.clientX;sl=look;stage.classList.add('drag');stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(sx!==null){look=sl+(e.clientX-sx);applyLook()}});
+const up=()=>{sx=null;stage.classList.remove('drag')};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+addEventListener('resize',applyLook);
+
+// 영상 불러오기: 가는 길에 필요한 영상만 받고, 오래된 것은 메모리에서 정리
+const PEND={},USED=[];
+function note(s){$('pdesc').textContent=s}
+function grab(c){if(!CL.includes(c))return Promise.resolve();if(PEND[c])return PEND[c];return PEND[c]=(async()=>{
+try{const res=await fetch(`c${c}.mp4`);if(!res.ok||!res.body)throw 0;const total=+res.headers.get('Content-Length')||0;const rd=res.body.getReader(),parts=[];let got=0;
+for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(c===want)note(`영상 불러오는 중… ${total?Math.round(got/total*100)+'%':(got/1048576).toFixed(0)+'MB'}`)}
+SRC[c]=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));}catch(x){SRC[c]=`c${c}.mp4`}
+USED.push(c);
+while(USED.length>7){const o=USED.find(x=>x!==clip&&x!==want&&!(routeClips||[]).includes(x));if(!o)break;USED.splice(USED.indexOf(o),1);if(SRC[o]&&SRC[o].startsWith('blob:'))URL.revokeObjectURL(SRC[o]);delete SRC[o];delete PEND[o]}
+})()}
+let want=null,routeClips=null;
+v.addEventListener('error',()=>{if(!clip)return;const local=location.protocol==='file:';
+$('verrT').textContent=local?`내 휴대폰·컴퓨터에 있는 파일을 바로 열면 영상이 안 나올 수 있어요.\nindex.html과 영상(c${clip}.mp4 등)을 같은 폴더에 두고, 사이트(GitHub Pages 등)에 올린 주소로 열어 주세요.`:`영상 파일 c${clip}.mp4 를 찾지 못했어요.\nindex.html과 영상 파일 41개가 같은 폴더에 올라가 있는지 확인해 주세요.`;
+$('verr').classList.add('on')});
+$('verrX').onclick=()=>$('verr').classList.remove('on');
+async function need(c){want=c;if(!SRC[c])await grab(c)}
+// 층 이동 버튼
+let tt=null;function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+$('floors').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(!$('intro').classList.contains('hide')){toast('먼저 가고 싶은 곳을 고르거나 자유롭게 걷기를 눌러 주세요');return}
+const f=b.dataset.f;
+if(P[cur].f===f&&!busy){toast(`지금 ${fname(f)}에 있어요`);return}
+guideTo({B1:'D0','1':'H','2':'E1','3':'T0','4':'U0'}[f]);
+};
+applyLook();requestAnimationFrame(tick);
+}
+</script>
+<style>
+.sndb{border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sndb svg{width:22px;height:22px;flex:none}
+.sndb .off{display:none}
+.sndb[aria-pressed=false] .on{display:none}
+.sndb[aria-pressed=false] .off{display:block}
+#sndI{position:absolute;top:0;right:58px;width:48px;height:48px;border-radius:50%;background:#fff;color:var(--ind)}
+@media(max-width:600px){#sndI{width:44px;height:44px;right:52px}}
+</style>
+<script>
+{
+const KEY='rv-bgm';
+let want=true;try{want=localStorage.getItem(KEY)!=='off'}catch(x){}
+let ctx=null,master=null,timer=null,nextBar=0,bar=0;
+const ICON='<svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 10l4 4M21 10l-4 4"/></svg>';
+// 신나는 진행: C - G - Am - F (112 BPM)
+const BEAT=60/112,BAR=BEAT*4;
+const CH=[[60,64,67],[55,59,62],[57,60,64],[53,57,60]];
+const PA=[0,1,2,1,3,2,1,null],PB=[2,null,1,2,3,null,2,1],PC=[3,2,1,0,1,null,2,null];
+const hz=m=>440*Math.pow(2,(m-69)/12);
+let noise=null;
+function reverb(){const len=ctx.sampleRate*1.8,b=ctx.createBuffer(2,len,ctx.sampleRate);
+for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
+const cv=ctx.createConvolver();cv.buffer=b;return cv}
+function env(g,t,v,a,d){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0005,t+a+d)}
+function pad(m,t,dur){const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.022,t+.25);g.gain.setValueAtTime(.022,t+dur-.2);g.gain.linearRampToValueAtTime(0,t+dur+.1);
+const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1400;g.connect(f);f.connect(bus);
+for(const det of[-8,8]){const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=det;o.connect(g);o.start(t);o.stop(t+dur+.2)}}
+function bass(m,t,len){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type='triangle';o.frequency.value=hz(m);f.type='lowpass';f.frequency.value=600;
+env(g,t,.22,.01,len);o.connect(f);f.connect(g);g.connect(dry);o.start(t);o.stop(t+len+.05)}
+function bell(m,t,v){const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),g2=ctx.createGain();o.type='square';o2.type='sine';o.frequency.value=hz(m);o2.frequency.value=hz(m)*2;
+const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;g2.gain.value=.4;o2.connect(g2);g2.connect(g);o.connect(g);
+env(g,t,v,.008,.42);g.connect(f);f.connect(bus);o.start(t);o2.start(t);o.stop(t+.5);o2.stop(t+.5)}
+function kick(t){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);env(g,t,.42,.003,.22);o.connect(g);g.connect(dry);o.start(t);o.stop(t+.3)}
+function hit(t,type,freq,v,d){const s=ctx.createBufferSource();s.buffer=noise;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=ctx.createGain();env(g,t,v,.002,d);s.connect(f);f.connect(g);g.connect(dry);s.start(t);s.stop(t+d+.05)}
+let bus=null,dry=null;
+function sched(){if(!ctx)return;
+if(!noise){const n=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;noise=n}
+while(nextBar<ctx.currentTime+1.2){const t=nextBar,c=CH[bar%4],intro=bar<2;
+c.forEach(m=>pad(m,t,BAR));
+const r=c[0]%12+36;
+[0,1.5,2,3,3.5].forEach((b,i)=>bass(i===4?r+7:r,t+b*BEAT,BEAT*.8));
+if(!intro){for(let i=0;i<4;i++){if(i%2===0)kick(t+i*BEAT);else hit(t+i*BEAT,'bandpass',1800,.16,.13)}}
+for(let i=0;i<8;i++)hit(t+i*BEAT/2+(i%2?.0:0),'highpass',7500,i%2?.06:.035,.04);
+const tones=[c[0]+12,c[1]+12,c[2]+12,c[0]+24],pat=[PA,PA,PB,PC][Math.floor(bar/4)%4];
+if(!intro||bar===1)pat.forEach((k,i)=>{if(k!==null)bell(tones[k],t+i*BEAT/2,.05)});
+nextBar+=BAR;bar++}}
+function start(){if(!want)return;
+try{if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ctx=new A();
+master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+bus=ctx.createGain();bus.gain.value=.8;dry=ctx.createGain();dry.gain.value=.8;dry.connect(master);const rv=reverb(),wet=ctx.createGain();wet.gain.value=.3;bus.connect(master);bus.connect(rv);rv.connect(wet);wet.connect(master);
+nextBar=ctx.currentTime+.1}
+ctx.resume();const n=ctx.currentTime;master.gain.cancelScheduledValues(n);master.gain.setValueAtTime(master.gain.value,n);master.gain.linearRampToValueAtTime(.5,n+1.5);
+if(nextBar<ctx.currentTime)nextBar=ctx.currentTime+.1;
+if(!timer)timer=setInterval(sched,300);sched()}catch(x){}}
+function stop(){if(!ctx)return;const n=ctx.currentTime;master.gain.cancelScheduledValues(n);master.gain.setValueAtTime(master.gain.value,n);master.gain.linearRampToValueAtTime(0,n+.6);
+clearInterval(timer);timer=null;setTimeout(()=>{if(!want&&ctx)ctx.suspend()},700)}
+function paint(){document.querySelectorAll('.sndb').forEach(b=>{b.setAttribute('aria-pressed',String(want));b.setAttribute('aria-label',want?'배경음악 끄기':'배경음악 켜기');b.title=want?'배경음악 끄기':'배경음악 켜기'})}
+function setWant(v){want=v;try{localStorage.setItem(KEY,v?'on':'off')}catch(x){}paint();v?start():stop()}
+window.__bgm={off:()=>{window.__bgmMuted=true;stop()},setWant};
+document.querySelectorAll('.sndb').forEach(b=>{b.innerHTML=ICON+(b.dataset.label?'<span>'+b.dataset.label+'</span>':'');b.addEventListener('click',e=>{e.stopPropagation();window.__bgmMuted=false;setWant(!want)})});
+paint();
+// 브라우저는 화면을 한 번 눌러야 소리를 낼 수 있어서, 첫 터치 때 시작
+const first=e=>{if(e.target.closest&&e.target.closest('.sndb'))return;if(!window.__bgmMuted)start()};
+addEventListener('pointerdown',first,{capture:true});addEventListener('keydown',first,{capture:true});
+document.addEventListener('visibilitychange',()=>{if(!ctx)return;if(document.hidden)ctx.suspend();else if(want&&!window.__bgmMuted)ctx.resume()});
+}
+</script>
+</body>
+</html>
